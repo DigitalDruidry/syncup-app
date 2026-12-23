@@ -1,16 +1,29 @@
-# React + Vite
+# KorumKlub
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A shared timeline of catchups for a group of friends. React and Vite, with Firebase for sign-in and data, deployed on Vercel.
 
-Currently, two official plugins are available:
+## Development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+```bash
+npm install
+npm run dev    # uses the live Firebase project, so changes are real
+npm test
+npm run lint
+```
 
-## React Compiler
+## Access
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Everyone is signed in anonymously, so access depends on `firestore.rules`. Those rules let a device in only after someone enters the group code on it. Until they are published, the app works but doesn't ask for a code.
 
-## Expanding the ESLint configuration
+To turn this on, **after** this version of the app is live:
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+1. In the [Firebase console](https://console.firebase.google.com/project/syncup-app-a9d21/firestore), open Firestore Database > Data.
+2. Under `artifacts` > `friend-group-catchups`, start a collection called `private`. Give it a document with the ID `access` and a string field `code` holding your group code. Use something long and hard to guess: there is no limit on attempts. Capitals don't matter.
+3. Open the Rules tab, replace everything with the contents of `firestore.rules`, and publish.
+4. Open the app, enter the code, and share it with the group.
+
+To lock everyone out, change `code`. Each device then has to enter the new one.
+
+## Past events
+
+When an event ends, the app asks "Did this happen?" and offers to mark it as past, reschedule it, or record that it didn't happen. Events without an end time count as ended three hours after they start. Unanswered events move to History after 30 days.

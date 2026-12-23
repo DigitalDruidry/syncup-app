@@ -1,0 +1,64 @@
+rules_version = '2';
+
+// Publish this in the Firebase console (Firestore Database > Rules).
+// See README.md for the group code that has to be created alongside it.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /artifacts/{appId} {
+
+      function base() {
+        return /databases/$(database)/documents/artifacts/$(appId);
+      }
+
+      function groupCode() {
+        return get(/$(base())/private/access).data.code.lower();
+      }
+
+      // Checked against the current code every time, so changing the code
+      // locks everyone out until they enter the new one.
+      function isMember() {
+        return request.auth != null
+          && get(/$(base())/members/$(request.auth.uid)).data.code.lower() == groupCode();
+      }
+
+      function optionalText(data, field, max) {
+        return !(field in data)
+          || data[field] == null
+          || (data[field] is string && data[field].size() <= max);
+      }
+
+      function validCatchup(data) {
+        return data.title is string && data.title.size() > 0 && data.title.size() <= 200
+          && data.date is string && data.date.size() <= 40
+          && optionalText(data, 'endDate', 40)
+          && optionalText(data, 'location', 500)
+          && optionalText(data, 'description', 5000)
+          && optionalText(data, 'recap', 5000)
+          && optionalText(data, 'photoUrl', 2000)
+          && (!('status' in data) || data.status in [null, 'happened', 'cancelled']);
+      }
+
+      // Holds the group code. Only editable from the Firebase console.
+      match /private/{document} {
+        allow read, write: if false;
+      }
+
+      // One document per device, written when someone enters the right code.
+      match /members/{uid} {
+        allow create, update: if request.auth != null
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['code', 'joinedAt'])
+          && request.resource.data.code is string
+          && request.resource.data.code.lower() == groupCode();
+      }
+
+      match /public/data/catchups/{id} {
+        allow read, delete: if isMember();
+        allow create: if isMember()
+          && request.resource.data.createdBy == request.auth.uid
+          && validCatchup(request.resource.data);
+        allow update: if isMember() && validCatchup(request.resource.data);
+      }
+    }
+  }
+}
